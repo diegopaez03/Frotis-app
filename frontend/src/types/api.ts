@@ -62,6 +62,15 @@ export interface AnalyzeResponse {
   cloudinary_url: string;
 }
 
+/** Filtros aplicados a la imagen antes del análisis (POST /analyze, /analyze/preview) */
+export interface ImageFilters {
+  clahe_clip_limit: number;
+  clahe_tile_grid_size: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+}
+
 export interface UploadAndPredictResult {
   cloudinary_url: string;
   prediction: PredictResponse;

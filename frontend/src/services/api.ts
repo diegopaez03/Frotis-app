@@ -27,6 +27,7 @@ import type {
   PredictRequest,
   PredictResponse,
   AnalyzeResponse,
+  ImageFilters,
   UploadAndPredictResult,
   AnalysisListItem,
   ApiError,
@@ -207,6 +208,13 @@ export const authAPI = {
 // Analysis API
 // ---------------------------------------------------------------------------
 
+function buildImageFormData(imageFile: File, filters: ImageFilters): FormData {
+  const formData = new FormData();
+  formData.append('file', imageFile);
+  Object.entries(filters).forEach(([key, value]) => formData.append(key, String(value)));
+  return formData;
+}
+
 export const analysisAPI = {
   /** GET /analysis — lista de análisis del usuario autenticado */
   getAll(): Promise<AnalysisListItem[]> {
@@ -239,11 +247,20 @@ export const analysisAPI = {
       .then((r) => r.data);
   },
 
-  async uploadAndPredict(imageFile: File): Promise<UploadAndPredictResult> {
-    const formData = new FormData();
-    formData.append('file', imageFile);
+  /** POST /analyze/preview — imagen con los filtros aplicados, sin persistir */
+  previewFilters(imageFile: File, filters: ImageFilters, signal?: AbortSignal): Promise<Blob> {
+    return apiClient
+      .post<Blob>('/analyze/preview', buildImageFormData(imageFile, filters), {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        responseType: 'blob',
+        timeout: 60_000,
+        signal,
+      })
+      .then((r) => r.data);
+  },
 
-    const uploadResult = await this.analyze(formData);
+  async uploadAndPredict(imageFile: File, filters: ImageFilters): Promise<UploadAndPredictResult> {
+    const uploadResult = await this.analyze(buildImageFormData(imageFile, filters));
     const prediction   = await this.predict({ image_url: uploadResult.cloudinary_url });
 
     return { cloudinary_url: uploadResult.cloudinary_url, prediction };

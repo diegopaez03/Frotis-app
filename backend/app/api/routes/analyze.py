@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
-from typing import List, Tuple, Dict
-from fastapi import APIRouter, UploadFile, File, status, Depends, HTTPException
+from typing import Annotated, List, Tuple, Dict
+from fastapi import APIRouter, UploadFile, File, Form, Response, status, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import DbSession
@@ -11,7 +11,8 @@ from app.models.analisis import Analisis, Deteccion, Feedback
 from app.schemas.analysis import AnalysisResponse
 from app.schemas.predict import DeteccionItem, ClaseDistribucion
 from app.schemas.feedback import FeedbackSaveRequest
-from app.service import process_and_upload_image, ProcessedImageResult
+from app.schemas.image_filters import ImageFiltersForm
+from app.service import process_and_upload_image, render_filter_preview, ProcessedImageResult
 
 router = APIRouter(tags=["Análisis"])
 
@@ -109,17 +110,43 @@ def consolidate_analysis_detections(
     status_code=status.HTTP_200_OK,
     summary="Analizar frotis sanguíneo",
     description=(
-        "Analiza un frotis sanguíneo y retorna la URL de la imagen procesada y las detecciones."
+        "Aplica los filtros configurados al frotis sanguíneo, sube la imagen procesada "
+        "y retorna su URL. Si no se envían filtros se usan los valores por defecto."
     ),
 )
-async def analyze_smear(file: UploadFile = File(...)):
+async def analyze_smear(
+    filters: Annotated[ImageFiltersForm, Form()],
+    file: UploadFile = File(...),
+):
     image_bytes: bytes = await file.read()
 
-    result: ProcessedImageResult = await process_and_upload_image(image_bytes)
+    result: ProcessedImageResult = await process_and_upload_image(
+        image_bytes, filters=filters.to_filters()
+    )
 
     return {
         "cloudinary_url": result.cloudinary_url,
     }
+
+
+@router.post(
+    "/analyze/preview",
+    status_code=status.HTTP_200_OK,
+    summary="Previsualizar filtros sobre un frotis",
+    description=(
+        "Aplica los filtros configurados a la imagen y retorna el resultado como JPEG, "
+        "sin almacenarla. Permite ajustar los filtros antes de lanzar el análisis."
+    ),
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+async def preview_smear_filters(
+    filters: Annotated[ImageFiltersForm, Form()],
+    file: UploadFile = File(...),
+) -> Response:
+    image_bytes: bytes = await file.read()
+    preview_jpeg = render_filter_preview(image_bytes, filters.to_filters())
+    return Response(content=preview_jpeg, media_type="image/jpeg")
 
 
 @router.get(

@@ -26,12 +26,18 @@ import cv2
 import numpy as np
 from fastapi import HTTPException, status
 
-from app.ml.preprocessing import preprocess_blood_smear
+from app.ml.preprocessing import DEFAULT_FILTERS, ImageFilters, preprocess_blood_smear
 
 # ---------------------------------------------------------------------------
 # Logger del módulo
 # ---------------------------------------------------------------------------
 logger = logging.getLogger(__name__)
+
+# La previsualización se reduce para responder rápido mientras el usuario
+# mueve los sliders; el análisis siempre usa la resolución original.
+PREVIEW_MAX_DIMENSION = 1280
+PREVIEW_JPEG_QUALITY = 85
+ANALYSIS_JPEG_QUALITY = 95
 
 
 # ---------------------------------------------------------------------------
@@ -61,6 +67,7 @@ class ProcessedImageResult(NamedTuple):
 async def process_and_upload_image(
     image_bytes: bytes,
     *,
+    filters: ImageFilters = DEFAULT_FILTERS,
     cloudinary_folder: str = "frotis/processed",
 ) -> ProcessedImageResult:
     """
@@ -70,6 +77,8 @@ async def process_and_upload_image(
     ----------
     image_bytes : bytes
         Bytes crudos de la imagen recibida desde el cliente (PNG, JPEG, etc.).
+    filters : ImageFilters, optional
+        Filtros configurados por el usuario. Por defecto, el pipeline estándar.
     cloudinary_folder : str, optional
         Carpeta destino dentro del cloud de Cloudinary.
         Valor por defecto: ``"frotis/processed"``.
@@ -90,12 +99,12 @@ async def process_and_upload_image(
     # ------------------------------------------------------------------
     # PASO 1 — Preprocesamiento: recorte de borde negro + CLAHE
     # ------------------------------------------------------------------
-    processed_array: np.ndarray = _preprocess(image_bytes)
+    processed_array: np.ndarray = _preprocess(image_bytes, filters)
 
     # ------------------------------------------------------------------
     # PASO 2 — Codificar ndarray → JPEG en memoria (sin disco)
     # ------------------------------------------------------------------
-    jpeg_buffer: io.BytesIO = _encode_to_jpeg(processed_array)
+    jpeg_buffer: io.BytesIO = _encode_to_jpeg(processed_array, quality=ANALYSIS_JPEG_QUALITY)
 
     # ------------------------------------------------------------------
     # PASO 3 — Subir a Cloudinary y obtener la URL segura
@@ -110,11 +119,38 @@ async def process_and_upload_image(
     )
 
 
+def render_filter_preview(image_bytes: bytes, filters: ImageFilters) -> bytes:
+    """
+    Aplica el mismo pipeline que el análisis y retorna un JPEG para previsualizar.
+
+    No persiste ni sube la imagen: se usa para que el usuario ajuste los
+    filtros antes de lanzar el análisis.
+
+    Raises
+    ------
+    HTTPException (422)
+        Si la imagen no es válida o no puede codificarse.
+    """
+    processed_array = _downscale(_preprocess(image_bytes, filters), PREVIEW_MAX_DIMENSION)
+    return _encode_to_jpeg(processed_array, quality=PREVIEW_JPEG_QUALITY).getvalue()
+
+
 # ---------------------------------------------------------------------------
 # Helpers privados (prefijados con _ para denotar que son internos)
 # ---------------------------------------------------------------------------
 
-def _preprocess(image_bytes: bytes) -> np.ndarray:
+def _downscale(image_array: np.ndarray, max_dimension: int) -> np.ndarray:
+    """Reduce la imagen manteniendo la relación de aspecto si excede ``max_dimension``."""
+    height, width = image_array.shape[:2]
+    scale = max_dimension / max(height, width)
+    if scale >= 1:
+        return image_array
+
+    new_size = (round(width * scale), round(height * scale))
+    return cv2.resize(image_array, new_size, interpolation=cv2.INTER_AREA)
+
+
+def _preprocess(image_bytes: bytes, filters: ImageFilters) -> np.ndarray:
     """
     Aplica el pipeline de preprocesamiento de OpenCV a los bytes de la imagen.
 
@@ -125,6 +161,8 @@ def _preprocess(image_bytes: bytes) -> np.ndarray:
     ----------
     image_bytes : bytes
         Bytes crudos de la imagen original.
+    filters : ImageFilters
+        Filtros a aplicar sobre la imagen.
 
     Returns
     -------
@@ -137,7 +175,7 @@ def _preprocess(image_bytes: bytes) -> np.ndarray:
         Si la imagen no puede ser decodificada o el preprocesamiento falla.
     """
     try:
-        return preprocess_blood_smear(image_bytes)
+        return preprocess_blood_smear(image_bytes, filters)
     except ValueError as exc:
         # ValueError lo lanza preprocess_blood_smear cuando cv2.imdecode retorna None
         logger.warning("Error al decodificar la imagen: %s", exc)
@@ -153,7 +191,7 @@ def _preprocess(image_bytes: bytes) -> np.ndarray:
         ) from exc
 
 
-def _encode_to_jpeg(image_array: np.ndarray) -> io.BytesIO:
+def _encode_to_jpeg(image_array: np.ndarray, *, quality: int) -> io.BytesIO:
     """
     Codifica un numpy.ndarray BGR a formato JPEG completamente en memoria.
 
@@ -161,6 +199,8 @@ def _encode_to_jpeg(image_array: np.ndarray) -> io.BytesIO:
     ----------
     image_array : np.ndarray
         Array BGR (H x W x 3, dtype=uint8) a codificar.
+    quality : int
+        Calidad JPEG (0-100). 95 preserva el detalle diagnóstico.
 
     Returns
     -------
@@ -172,8 +212,7 @@ def _encode_to_jpeg(image_array: np.ndarray) -> io.BytesIO:
     HTTPException (422)
         Si cv2.imencode no puede codificar el array.
     """
-    # Parámetros de compresión JPEG: calidad 95 preserva detalle diagnóstico
-    encode_params: list[int] = [cv2.IMWRITE_JPEG_QUALITY, 95]
+    encode_params: list[int] = [cv2.IMWRITE_JPEG_QUALITY, quality]
 
     success, encoded_image = cv2.imencode(".jpg", image_array, encode_params)
 

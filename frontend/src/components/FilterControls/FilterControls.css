@@ -1,0 +1,73 @@
+/* FilterControls.css */
+
+.filter-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.filter-controls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.filter-controls-title {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  font-size: var(--text-label-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text);
+}
+
+.filter-controls-status {
+  font-size: var(--text-caption);
+  font-weight: var(--fw-regular);
+  color: var(--color-text-muted);
+}
+
+.filter-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.filter-control-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.filter-control-label {
+  font-size: var(--text-label-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+}
+
+.filter-control-value {
+  font-size: var(--text-label-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary-dark);
+}
+
+.filter-control-slider {
+  width: 100%;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.filter-control-slider:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.filter-control-description {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}

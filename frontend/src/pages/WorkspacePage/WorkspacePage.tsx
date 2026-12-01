@@ -15,11 +15,14 @@ import {
 import { useNavigate } from 'react-router-dom';
 import ImageViewer from '../../components/ImageViewer/ImageViewer';
 import ResultsPanel from '../../components/ResultsPanel/ResultsPanel';
+import FilterControls from '../../components/FilterControls/FilterControls';
 import { analysisAPI } from '../../services/api';
 import { validateImageFile } from '../../utils/validators';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
-import type { PredictResponse, ApiError } from '../../types/api';
+import { useFilterPreview } from '../../hooks/useFilterPreview';
+import { DEFAULT_IMAGE_FILTERS } from '../../constants/imageFilters';
+import type { PredictResponse, ApiError, ImageFilters } from '../../types/api';
 import './WorkspacePage.css';
 
 // ---------------------------------------------------------------------------
@@ -165,12 +168,20 @@ export default function WorkspacePage() {
   const [isPredicting,  setIsPredicting]  = useState(false);
   const [uploadMode,    setUploadMode]    = useState<UploadMode>('file');
   const [showBboxes,    setShowBboxes]    = useState(true);
+  const [filters,       setFilters]       = useState<ImageFilters>(DEFAULT_IMAGE_FILTERS);
+
+  const {
+    previewUrl: filteredPreviewUrl,
+    isLoading:  isPreviewLoading,
+    error:      previewError,
+  } = useFilterPreview(prediction ? null : imageFile, filters);
 
   // ------------------------------------------------------------------
   // Manejar selección de archivo
   // ------------------------------------------------------------------
   const handleFileSelected = useCallback((file: File): void => {
     setImageFile(file);
+    setFilters(DEFAULT_IMAGE_FILTERS);
     setPrediction(null);
     setCloudinaryUrl(null);
     const objectUrl = URL.createObjectURL(file);
@@ -197,7 +208,7 @@ export default function WorkspacePage() {
       if (imageFile) {
         setIsUploading(true);
         try {
-          const result = await analysisAPI.uploadAndPredict(imageFile);
+          const result = await analysisAPI.uploadAndPredict(imageFile, filters);
           setCloudinaryUrl(result.cloudinary_url);
           setImagePreview(result.cloudinary_url);
           setPrediction(result.prediction);
@@ -241,12 +252,15 @@ export default function WorkspacePage() {
     setImagePreview(null);
     setCloudinaryUrl(null);
     setPrediction(null);
+    setFilters(DEFAULT_IMAGE_FILTERS);
   }
 
   const isProcessing = isUploading || isPredicting;
   const hasImage = imagePreview !== null;
   const canAnalyze = hasImage && !isProcessing && prediction === null;
-  const activeImageUrl = prediction ? (cloudinaryUrl ?? imagePreview) : imagePreview;
+  const activeImageUrl = prediction
+    ? (cloudinaryUrl ?? imagePreview)
+    : (filteredPreviewUrl ?? imagePreview);
 
   return (
     <div className="workspace-page">
@@ -339,18 +353,35 @@ export default function WorkspacePage() {
                 </div>
               )}
 
+              {imageFile && (
+                <>
+                  <FilterControls
+                    filters={filters}
+                    onChange={setFilters}
+                    isDisabled={isProcessing}
+                    isPreviewLoading={isPreviewLoading}
+                  />
+                  {previewError && (
+                    <p className="form-error" role="alert">
+                      {previewError}
+                    </p>
+                  )}
+                </>
+              )}
+
               {hasImage && (
                 <button
                   id="workspace-analyze-btn"
                   className={`btn btn-primary btn-full${isProcessing ? ' btn-loading' : ''}`}
                   onClick={() => void runAnalysis()}
                   disabled={!canAnalyze}
-                  aria-label="Iniciar análisis de frotis"
                 >
                   {isUploading ? (
                     <><span className="btn-spinner" aria-hidden="true" /> <span className="btn-text">Subiendo imagen…</span></>
                   ) : isPredicting ? (
                     <><span className="btn-spinner" aria-hidden="true" /> <span className="btn-text">Analizando frotis…</span></>
+                  ) : imageFile ? (
+                    <><span aria-hidden="true">⚡</span> Aplicar filtros y analizar</>
                   ) : (
                     <><span aria-hidden="true">⚡</span> Iniciar análisis</>
                   )}
