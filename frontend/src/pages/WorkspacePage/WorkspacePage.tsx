@@ -32,9 +32,15 @@ import './WorkspacePage.css';
 interface DropZoneProps {
   onFile: (file: File) => void;
   isDisabled: boolean;
+  /** Si hay un archivo elegido, la zona se muestra compacta para dejar lugar a los filtros */
+  selectedFile?: File | null;
 }
 
-function DropZone({ onFile, isDisabled }: DropZoneProps) {
+function formatFileSize(bytes: number): string {
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+function DropZone({ onFile, isDisabled, selectedFile = null }: DropZoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -63,28 +69,63 @@ function DropZone({ onFile, isDisabled }: DropZoneProps) {
     e.target.value = '';
   };
 
+  const openFilePicker = (): void => {
+    if (!isDisabled) inputRef.current?.click();
+  };
+
+  const dragHandlers = {
+    onDrop: handleDrop,
+    onDragOver: (e: DragEvent<HTMLDivElement>) => { e.preventDefault(); setIsDragOver(true); },
+    onDragLeave: () => setIsDragOver(false),
+  };
+
+  const fileInput = (
+    <input
+      ref={inputRef}
+      id="workspace-file-input"
+      type="file"
+      accept=".jpg,.jpeg,.png,.tif,.tiff,.bmp"
+      style={{ display: 'none' }}
+      onChange={handleChange}
+      aria-hidden="true"
+      disabled={isDisabled}
+    />
+  );
+
+  if (selectedFile) {
+    return (
+      <div className={`dropzone-compact${isDragOver ? ' dropzone-compact-active' : ''}`} {...dragHandlers}>
+        {fileInput}
+        <span className="dropzone-compact-icon" aria-hidden="true">📄</span>
+        <div className="dropzone-compact-info">
+          <span className="dropzone-compact-name" title={selectedFile.name}>
+            {selectedFile.name}
+          </span>
+          <span className="dropzone-compact-size">{formatFileSize(selectedFile.size)}</span>
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={openFilePicker}
+          disabled={isDisabled}
+        >
+          Cambiar imagen
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`dropzone${isDragOver ? ' dropzone-active' : ''}${isDisabled ? ' dropzone-disabled' : ''}`}
-      onDrop={handleDrop}
-      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-      onDragLeave={() => setIsDragOver(false)}
-      onClick={() => !isDisabled && inputRef.current?.click()}
+      {...dragHandlers}
+      onClick={openFilePicker}
       role="button"
       tabIndex={isDisabled ? -1 : 0}
       aria-label="Zona de carga de imagen — haz clic o arrastra un archivo"
-      onKeyDown={(e) => e.key === 'Enter' && !isDisabled && inputRef.current?.click()}
+      onKeyDown={(e) => e.key === 'Enter' && openFilePicker()}
     >
-      <input
-        ref={inputRef}
-        id="workspace-file-input"
-        type="file"
-        accept=".jpg,.jpeg,.png,.tif,.tiff,.bmp"
-        style={{ display: 'none' }}
-        onChange={handleChange}
-        aria-hidden="true"
-        disabled={isDisabled}
-      />
+      {fileInput}
       <span className="dropzone-icon" aria-hidden="true">📂</span>
       <p className="dropzone-title">Arrastra tu imagen aquí</p>
       <p className="dropzone-subtitle">
@@ -337,20 +378,13 @@ export default function WorkspacePage() {
               </div>
 
               {uploadMode === 'file' ? (
-                <DropZone onFile={handleFileSelected} isDisabled={isProcessing} />
+                <DropZone
+                  onFile={handleFileSelected}
+                  isDisabled={isProcessing}
+                  selectedFile={imageFile}
+                />
               ) : (
                 <CloudinaryUrlInput onUrl={handleDirectUrl} isDisabled={isProcessing} />
-              )}
-
-              {imageFile && (
-                <div className="workspace-file-info">
-                  <span className="workspace-file-name" title={imageFile.name}>
-                    📄 {imageFile.name}
-                  </span>
-                  <span className="workspace-file-size">
-                    {(imageFile.size / 1024 / 1024).toFixed(2)} MB
-                  </span>
-                </div>
               )}
 
               {imageFile && (

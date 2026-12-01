@@ -122,6 +122,29 @@ describe('WorkspacePage — configuración de filtros', () => {
     expect(screen.getByRole('button', { name: 'Restablecer' })).toBeDisabled();
   });
 
+  it('compacta la zona de carga una vez elegida la imagen', async () => {
+    renderWorkspace();
+    expect(screen.getByText('Arrastra tu imagen aquí')).toBeInTheDocument();
+
+    await uploadSmear();
+
+    expect(screen.queryByText('Arrastra tu imagen aquí')).not.toBeInTheDocument();
+    expect(screen.getByText('frotis.png')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /cambiar imagen/i })).toBeInTheDocument();
+  });
+
+  it('permite reemplazar la imagen desde la zona compacta', async () => {
+    renderWorkspace();
+    await uploadSmear();
+
+    const replacement = await uploadSmear(new File(['otro'], 'otro_frotis.jpg', { type: 'image/jpeg' }));
+
+    expect(screen.getByText('otro_frotis.jpg')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(previewFilters).toHaveBeenLastCalledWith(replacement, DEFAULT_FILTERS, expect.any(AbortSignal))
+    );
+  });
+
   it('informa cuando no se puede generar la vista previa', async () => {
     previewFilters.mockRejectedValue({ type: 'VALIDATION_ERROR', message: 'La imagen enviada no es válida.' });
     renderWorkspace();
