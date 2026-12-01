@@ -52,13 +52,24 @@ DB_PORT = os.getenv("DB_PORT")
 DB_NAME = os.getenv("DB_NAME")
 
 # Heroku Postgres inyecta DATABASE_URL directamente.
-# SQLAlchemy requiere "postgresql://" en vez de "postgres://".
+# Se fuerza el dialecto psycopg2: SQLAlchemy 2.1 interpreta "postgresql://"
+# como psycopg 3, y el proyecto instala psycopg2-binary.
+def _normalize_database_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://") :]
+    return url
+
+
 _raw_url = os.getenv("DATABASE_URL")
 
 if _raw_url:
-    DATABASE_URL = _raw_url.replace("postgres://", "postgresql://", 1)
+    DATABASE_URL = _normalize_database_url(_raw_url)
 else:
-    DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    DATABASE_URL = _normalize_database_url(
+        f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    )
 
 config.set_main_option("sqlalchemy.url", DATABASE_URL)
 

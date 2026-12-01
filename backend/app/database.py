@@ -16,7 +16,7 @@ Variables de entorno requeridas (leer desde el archivo .env en la raíz del proy
     DB_NAME     — nombre de la base de datos
 
 Ejemplo de DATABASE_URL generada:
-    postgresql://user:frotis123@db:5432/frotis_db
+    postgresql+psycopg2://user:frotis123@db:5432/frotis_db
 """
 
 import os
@@ -43,16 +43,28 @@ DB_NAME: str = os.getenv("DB_NAME", "frotis_db")
 # Construcción de DATABASE_URL
 # ---------------------------------------------------------------------------
 # Heroku Postgres inyecta una variable DATABASE_URL lista para usar.
-# SQLAlchemy requiere el esquema "postgresql://" (no "postgres://").
 # En desarrollo local se construye a partir de las variables individuales.
+#
+# El driver se fija en postgresql+psycopg2 porque requirements.txt instala
+# psycopg2-binary. Desde SQLAlchemy 2.1, el esquema "postgresql://" usa
+# psycopg 3 por defecto, y ese paquete no está instalado.
+
+
+def _normalize_database_url(url: str) -> str:
+    """Convierte postgres:// y postgresql:// al dialecto psycopg2."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://") :]
+    return url
+
 
 _raw_url: str | None = os.getenv("DATABASE_URL")
 
 if _raw_url:
-    # Heroku entrega "postgres://..." — SQLAlchemy necesita "postgresql://..."
-    DATABASE_URL: str = _raw_url.replace("postgres://", "postgresql://", 1)
+    DATABASE_URL: str = _normalize_database_url(_raw_url)
 else:
-    DATABASE_URL: str = (
+    DATABASE_URL: str = _normalize_database_url(
         f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
     )
 

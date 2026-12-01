@@ -28,6 +28,10 @@ RUN pip install --no-cache-dir --prefer-binary -r requirements.txt
 # los cambios aquí NO invalidan el cache de las capas de dependencias.
 COPY ./app /backend/app
 
+# Migraciones: alembic.ini y el árbol alembic/ (env.py, versions/, script.py.mako)
+COPY ./alembic /backend/alembic
+COPY ./alembic.ini /backend/alembic.ini
+
 # Heroku asigna el puerto dinámicamente via $PORT — no usar un puerto fijo.
 EXPOSE $PORT
 
