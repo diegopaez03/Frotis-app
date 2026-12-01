@@ -31,6 +31,7 @@ import type {
   UploadAndPredictResult,
   AnalysisListItem,
   ApiError,
+  CellClass,
   FeedbackRequest,
   FeedbackResponse,
 } from '../types/api';
@@ -275,6 +276,19 @@ export const analysisAPI = {
   delete(analysisId: string): Promise<{ status: string; message: string }> {
     return withRetry(() =>
       apiClient.delete<{ status: string; message: string }>(`/analysis/${analysisId}`).then((r) => r.data)
+    );
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Cell classes API
+// ---------------------------------------------------------------------------
+
+export const cellClassesAPI = {
+  /** GET /cell-classes — catálogo de clases celulares activas */
+  getAll(): Promise<CellClass[]> {
+    return withRetry(() =>
+      apiClient.get<CellClass[]>('/cell-classes').then((r) => r.data)
     );
   },
 };

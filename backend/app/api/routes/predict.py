@@ -22,9 +22,9 @@ from app.database import DbSession, get_db
 from app.core.security import decode_access_token
 from app.models.usuario import Usuario
 from app.models.analisis import Analisis, Deteccion
-from app.models.clases_celulas import ClaseCelula
-from app.ml.predictor import predict_leukocytes, class_names
+from app.ml.predictor import predict_leukocytes
 from app.schemas.predict import PredictRequest, PredictResponse, DeteccionItem, ClaseDistribucion
+from app.service.cell_classes import ensure_cell_classes_seeded
 
 # ---------------------------------------------------------------------------
 # Router y Esquema de Autenticación Opcional
@@ -79,31 +79,6 @@ def get_current_user_optional(
         )
 
     return user
-
-# ---------------------------------------------------------------------------
-# Utilidades de Base de Datos
-# ---------------------------------------------------------------------------
-
-def ensure_cell_classes_seeded(db: Session) -> dict[str, int]:
-    """
-    Garantiza que las 10 clases celulares existan en la tabla `clases_celulas`.
-    Retorna un diccionario mapeando el nombre canónico de la clase a su ID primario.
-    """
-    existing_classes = db.query(ClaseCelula).all()
-    class_map = {c.nombre: c.id for c in existing_classes}
-
-    missing_classes = [name for name in class_names if name not in class_map]
-    if missing_classes:
-        for name in missing_classes:
-            new_class = ClaseCelula(nombre=name)
-            db.add(new_class)
-        db.commit()
-        
-        # Re-consultar para mapear los nuevos IDs generados por la base de datos
-        existing_classes = db.query(ClaseCelula).all()
-        class_map = {c.nombre: c.id for c in existing_classes}
-
-    return class_map
 
 # ---------------------------------------------------------------------------
 # Endpoint POST /predict

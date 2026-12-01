@@ -13,6 +13,7 @@ from app.schemas.predict import DeteccionItem, ClaseDistribucion
 from app.schemas.feedback import FeedbackSaveRequest
 from app.schemas.image_filters import ImageFiltersForm
 from app.service import process_and_upload_image, render_filter_preview, ProcessedImageResult
+from app.service.cell_classes import ensure_cell_classes_seeded
 
 router = APIRouter(tags=["Análisis"])
 
@@ -292,8 +293,6 @@ def save_analysis_feedback(
             )
 
     try:
-        # Importación diferida para evitar circularidad
-        from app.api.routes.predict import ensure_cell_classes_seeded
         class_map = ensure_cell_classes_seeded(db)
 
         # 3. Dar de baja lógica los feedbacks vigentes anteriores

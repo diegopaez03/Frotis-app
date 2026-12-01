@@ -119,6 +119,15 @@ export interface AnalysisListItem {
 export type AnalysisRecord = AnalysisListItem;
 
 // ---------------------------------------------------------------------------
+// Catálogo de clases celulares — GET /cell-classes
+// ---------------------------------------------------------------------------
+
+export interface CellClass {
+  id: number;
+  nombre: string;
+}
+
+// ---------------------------------------------------------------------------
 // Feedback — POST /analysis/{analysis_id}/feedback
 // ---------------------------------------------------------------------------
 

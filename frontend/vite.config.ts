@@ -17,6 +17,7 @@ export default defineConfig({
       '/predict':  { target: 'http://localhost:8000', changeOrigin: true },
       '/analyze':  { target: 'http://localhost:8000', changeOrigin: true },
       '/analysis': { target: 'http://localhost:8000', changeOrigin: true },
+      '/cell-classes': { target: 'http://localhost:8000', changeOrigin: true },
     },
   },
 

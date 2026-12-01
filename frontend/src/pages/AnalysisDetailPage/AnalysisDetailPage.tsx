@@ -11,8 +11,11 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import ImageViewer  from '../../components/ImageViewer/ImageViewer';
 import ResultsPanel from '../../components/ResultsPanel/ResultsPanel';
 import FeedbackPanel from '../../components/FeedbackPanel/FeedbackPanel';
+import CellClassSelect from '../../components/CellClassSelect/CellClassSelect';
 import { analysisAPI } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
+import { useCellClasses } from '../../hooks/useCellClasses';
+import { resolveCellClass } from '../../utils/cellClasses';
 import type {
   AnalysisListItem,
   PredictResponse,
@@ -21,12 +24,6 @@ import type {
   DeteccionItem,
 } from '../../types/api';
 import './AnalysisDetailPage.css';
-
-// ---------------------------------------------------------------------------
-// Constantes
-// ---------------------------------------------------------------------------
-
-const CELL_CLASSES = ['Neutrófilo', 'Linfocito', 'Monocito', 'Eosinófilo', 'Basófilo'];
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -56,6 +53,7 @@ export default function AnalysisDetailPage() {
   const { id }   = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { classNames: cellClassNames, error: cellClassesError } = useCellClasses();
 
   const [analysis,   setAnalysis]   = useState<AnalysisListItem | null>(null);
   const [prediction, setPrediction] = useState<PredictResponse  | null>(null);
@@ -77,11 +75,14 @@ export default function AnalysisDetailPage() {
   // Modals state
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedDeteccion, setSelectedDeteccion] = useState<DeteccionItem | null>(null);
-  const [correctedClass, setCorrectedClass] = useState<string>('Neutrófilo');
+  const [correctedClassChoice, setCorrectedClass] = useState<string>('');
 
   const [showNewDeteccionModal, setShowNewDeteccionModal] = useState(false);
   const [drawnBbox, setDrawnBbox] = useState<[number, number, number, number] | null>(null);
-  const [newDeteccionClass, setNewDeteccionClass] = useState<string>('Neutrófilo');
+  const [newDeteccionClassChoice, setNewDeteccionClass] = useState<string>('');
+
+  const correctedClass    = resolveCellClass(correctedClassChoice, cellClassNames);
+  const newDeteccionClass = resolveCellClass(newDeteccionClassChoice, cellClassNames);
 
   useEffect(() => {
     if (!id) {
@@ -176,12 +177,12 @@ export default function AnalysisDetailPage() {
 
   const handleDrawBbox = (bbox: [number, number, number, number]) => {
     setDrawnBbox(bbox);
-    setNewDeteccionClass('Neutrófilo');
+    setNewDeteccionClass('');
     setShowNewDeteccionModal(true);
   };
 
   const handleSaveClassChange = () => {
-    if (!selectedDeteccion) return;
+    if (!selectedDeteccion || !correctedClass) return;
     const newFeedbacks = pendingFeedbacks.filter((f) => f.deteccion_id !== selectedDeteccion.id);
     newFeedbacks.push({
       deteccion_id: selectedDeteccion.id,
@@ -206,7 +207,7 @@ export default function AnalysisDetailPage() {
   };
 
   const handleSaveNewDeteccion = () => {
-    if (!drawnBbox) return;
+    if (!drawnBbox || !newDeteccionClass) return;
     setPendingFeedbacks([
       ...pendingFeedbacks,
       {
@@ -421,21 +422,14 @@ export default function AnalysisDetailPage() {
                 Detección original clasificada como <strong>{selectedDeteccion.clase}</strong> con <strong>{Math.round(selectedDeteccion.confianza * 100)}%</strong> de confianza.
               </p>
               
-              <div className="detail-modal-field">
-                <label htmlFor="modal-change-class-select">Cambiar clase celular:</label>
-                <select
-                  id="modal-change-class-select"
-                  value={correctedClass}
-                  onChange={(e) => setCorrectedClass(e.target.value)}
-                  className="select-input"
-                >
-                  {CELL_CLASSES.map((cls) => (
-                    <option key={cls} value={cls}>
-                      {cls}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <CellClassSelect
+                id="modal-change-class-select"
+                label="Cambiar clase celular:"
+                value={correctedClass}
+                classNames={cellClassNames}
+                onChange={setCorrectedClass}
+                error={cellClassesError}
+              />
             </div>
             <div className="detail-modal-footer">
               <button
@@ -453,6 +447,7 @@ export default function AnalysisDetailPage() {
               <button
                 className="btn btn-primary btn-sm"
                 onClick={handleSaveClassChange}
+                disabled={!correctedClass}
               >
                 Aplicar cambio
               </button>
@@ -474,21 +469,14 @@ export default function AnalysisDetailPage() {
                 Selecciona la clase celular para el cuadro delimitador dibujado manualmente.
               </p>
               
-              <div className="detail-modal-field">
-                <label htmlFor="modal-new-class-select">Tipo celular:</label>
-                <select
-                  id="modal-new-class-select"
-                  value={newDeteccionClass}
-                  onChange={(e) => setNewDeteccionClass(e.target.value)}
-                  className="select-input"
-                >
-                  {CELL_CLASSES.map((cls) => (
-                    <option key={cls} value={cls}>
-                      {cls}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <CellClassSelect
+                id="modal-new-class-select"
+                label="Tipo celular:"
+                value={newDeteccionClass}
+                classNames={cellClassNames}
+                onChange={setNewDeteccionClass}
+                error={cellClassesError}
+              />
             </div>
             <div className="detail-modal-footer">
               <button
@@ -503,6 +491,7 @@ export default function AnalysisDetailPage() {
               <button
                 className="btn btn-primary btn-sm"
                 onClick={handleSaveNewDeteccion}
+                disabled={!newDeteccionClass}
               >
                 Agregar célula
               </button>

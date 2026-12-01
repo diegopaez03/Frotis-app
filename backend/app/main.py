@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes.auth import router as auth_router
 from app.api.routes.analyze import router as analyze_router
+from app.api.routes.cell_classes import router as cell_classes_router
 from app.core.config import settings
 
 import cloudinary
@@ -92,6 +93,9 @@ app.include_router(analyze_router)
 
 # Router de predicción (YOLOv8n)
 app.include_router(predict_router)
+
+# Router del catálogo de clases celulares
+app.include_router(cell_classes_router)
 
 # ---------------------------------------------------------------------------
 # Archivos estáticos del frontend (React/Vite build)
